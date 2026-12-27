@@ -1,13 +1,13 @@
 // Чистые расчёты без интерфейса.
-import { PRODUCTS, DEPTS, EXCLUDES, RECIPES } from "./data.js?v=2";
+import { PRODUCTS, DEPTS, EXCLUDES, RECIPES } from "./data.js?v=6";
 
-export const SLOTS = { b: "Завтрак", l: "Обед", d: "Ужин", s: "Перекус" };
+export const KINDS = { b: "Завтрак", m: "Обед или ужин", s: "Перекус" };
 export const ACTIVITY = [[1.2, "Почти не двигаюсь", "Сидячая работа, мало шагов"], [1.375, "Немного", "1–2 тренировки в неделю"], [1.55, "Нормально", "3–4 тренировки в неделю"], [1.725, "Много", "5 и больше тренировок"]];
 export const PACE = [[.1, "Спокойно"], [.15, "Нормально"], [.2, "Быстро"]];
-const kindOf = s => (s === "l" || s === "d" ? "m" : s);
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-export const slotsOf = p => (p.snack ? ["b", "l", "d", "s"] : ["b", "l", "d"]);
-const shareOf = p => (p.snack ? { b: .25, l: .34, d: .29, s: .12 } : { b: .3, l: .38, d: .32 });
+// Сколько порций каждого вида человек ест в день и какая доля нормы в одной порции
+export const perDay = p => (p.snack ? { b: 1, m: 2, s: 1 } : { b: 1, m: 2 });
+const shareOf = snack => (snack ? { b: .25, m: .315, s: .12 } : { b: .3, m: .35 });
 export const kcalOf = m => 4 * m.p + 9 * m.f + 4 * m.c;
 
 export function macros(items) {
@@ -45,10 +45,10 @@ export function targets(p) {
 
 // Граммовка блюда под долю дня: белковые, углеводные и жирные продукты меняются независимо
 const memo = new Map();
-export function portion(rid, slot, t, snack) {
-  const key = [rid, slot, t.k, t.p, t.f, t.c, snack ? 1 : 0].join();
+export function portion(rid, t, snack) {
+  const key = [rid, t.k, t.p, t.f, t.c, snack ? 1 : 0].join();
   if (memo.has(key)) return memo.get(key);
-  const sh = shareOf({ snack })[slot], T = { p: t.p * sh, f: t.f * sh, c: t.c * sh, k: t.k * sh };
+  const sh = shareOf(snack)[RECIPES[rid].kind] ?? .12, T = { p: t.p * sh, f: t.f * sh, c: t.c * sh, k: t.k * sh };
   const base = RECIPES[rid].items, k0 = macros(base).k, fixed = {}, groups = { p: {}, c: {}, f: {} };
   for (const [k, g] of Object.entries(base)) {
     const role = PRODUCTS[k][6];
@@ -88,68 +88,76 @@ export function portion(rid, slot, t, snack) {
 const round5 = g => (g < 10 ? Math.round(g) : Math.round(g / 5) * 5);
 const round10 = g => Math.round(g / 10) * 10;
 
-export function allowed(p, slot) {
+export function allowed(p, kind) {
   const bad = new Set((p.no || []).flatMap(x => EXCLUDES[x]?.[1] || []));
-  return Object.keys(RECIPES).filter(r => RECIPES[r].kind === kindOf(slot) && !Object.keys(RECIPES[r].items).some(k => bad.has(k)));
+  return Object.keys(RECIPES).filter(r => RECIPES[r].kind === kind && !Object.keys(RECIPES[r].items).some(k => bad.has(k)));
 }
-export const canPlan = p => slotsOf(p).every(s => allowed(p, s).length >= (kindOf(s) === "m" ? 3 : 1));
-
-export function dayTotal(day, t, snack) {
+export const canPlan = p => Object.keys(perDay(p)).every(k => allowed(p, k).length >= (k === "m" ? 3 : 1));
+export const eggsIn = (rid, t, snack) => Math.round((portion(rid, t, snack).items.egg || 0) / PRODUCTS.egg[9].piece);
+export const deviation = (m, t) => 3 * Math.abs(m.k / t.k - 1) + 1.2 * Math.abs(m.p / t.p - 1) + .7 * Math.abs(m.f / t.f - 1) + .5 * Math.abs(m.c / t.c - 1);
+export function total(rids, t, snack) {
   const sum = { p: 0, f: 0, c: 0, k: 0 };
-  for (const s in day) { const { m } = portion(day[s], s, t, snack); for (const n in sum) sum[n] += m[n]; }
+  for (const r of rids) { const { m } = portion(r, t, snack); for (const n in sum) sum[n] += m[n]; }
   return sum;
 }
-export const deviation = (m, t) => 3 * Math.abs(m.k / t.k - 1) + 1.2 * Math.abs(m.p / t.p - 1) + .7 * Math.abs(m.f / t.f - 1) + .5 * Math.abs(m.c / t.c - 1);
-
 const mainProtein = rid => Object.keys(RECIPES[rid].items).find(k => PRODUCTS[k][6] === "p");
+const EGGS = 3; // минимум яиц в день, если их можно
 
-// Перебираем наборы блюд и берём тот, где все дни ближе всего к норме
-export function buildPlan(p, t, start, rnd = Math.random) {
-  const slots = slotsOf(p), n = p.variety ? 3 : 2, pool = Object.fromEntries(slots.map(s => [s, allowed(p, s)]));
+// Подбор рецептов: перебираем наборы и берём тот, где дни ближе всего к норме и хватает яиц
+export function autoDays(p, t, rnd = Math.random) {
+  const n = p.variety ? 3 : 2, need = perDay(p), pool = Object.fromEntries(Object.keys(need).map(k => [k, allowed(p, k)]));
+  const eggs = !(p.no || []).includes("egg");
   let best = null;
-  for (let i = 0; i < 700; i++) {
-    const used = new Set(), sets = {};
-    for (const s of slots) {
-      const free = shuffle(pool[s].filter(r => !used.has(r)), rnd);
-      sets[s] = (free.length ? free : pool[s]).slice(0, n); sets[s].forEach(r => used.add(r));
-    }
-    const menu = Array.from({ length: p.days }, (_, d) => Object.fromEntries(slots.map(s => [s, sets[s][d % sets[s].length]])));
+  for (let i = 0; i < 1200; i++) {
+    const sets = Object.fromEntries(Object.keys(need).map(k => [k, shuffle([...pool[k]], rnd).slice(0, n * need[k])]));
+    const days = Array.from({ length: p.days }, (_, d) => Object.keys(need).flatMap(k => Array.from({ length: need[k] }, (_, j) => sets[k][(d * need[k] + j) % sets[k].length])));
     let score = rnd() * .06;
-    for (const day of menu) {
-      score += deviation(dayTotal(day, t, p.snack), t) / p.days;
-      if (mainProtein(day.l) === mainProtein(day.d)) score += .1 / p.days;
+    for (const day of days) {
+      score += deviation(total(day, t, p.snack), t) / p.days;
+      if (eggs) score += .12 * Math.max(0, EGGS - day.reduce((s, r) => s + eggsIn(r, t, p.snack), 0)) / p.days;
     }
-    if (p.days > 4) for (const s of slots) for (const r of sets[s]) if (!RECIPES[r].fz && kindOf(s) === "m") score += .03;
-    // Свинина жирнее и сама проигрывает курице, поэтому следим, чтобы в меню было и то и другое
-    const mains = [...sets.l, ...sets.d];
-    for (const list of [["neck", "chop"], ["chicken", "thigh", "whole"]]) {
-      const has = r => list.includes(mainProtein(r));
-      if (pool.l.some(has) && !mains.some(has)) score += 1;
-    }
-    if (!best || score < best.score) best = { score, menu };
+    if (new Set(sets.m.map(mainProtein)).size === 1) score += .05;
+    if (p.days > 4) score += .03 * sets.m.filter(r => !RECIPES[r].fz).length; // меньше второй готовки
+    if (!best || score < best.score) best = { score, days };
   }
-  return { start, t, snack: p.snack, people: p.people, menu: best.menu };
+  return best.days;
+}
+export function autoPlan(p, t, start, rnd) {
+  const picks = {};
+  for (const r of autoDays(p, t, rnd).flat()) picks[r] = (picks[r] || 0) + p.people;
+  return { v: 3, start, days: p.days, t, snack: p.snack, people: p.people, picks, ate: {} };
 }
 function shuffle(a, rnd) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// Готовка: первые дни в холодильник, дальше в морозилку, остальное вторым заходом
-export const fridgeDays = plan => (plan.menu.length <= 4 ? 4 : 3);
+// Сколько порций выбрано и сколько нужно на весь срок
+export function coverage(plan) {
+  const need = perDay(plan), out = {};
+  for (const k in need) out[k] = { have: Object.entries(plan.picks).reduce((s, [r, n]) => s + (RECIPES[r].kind === k ? n : 0), 0), need: need[k] * plan.days * plan.people };
+  return out;
+}
+
+// Холодильник вмещает еду на 3 дня (на 4, если весь срок 4 дня). Сначала туда идёт то, что нельзя заморозить
+export const fridgeDays = plan => (plan.days <= 4 ? 4 : 3);
 export function batches(plan) {
-  const map = new Map(), lim = fridgeDays(plan);
-  plan.menu.forEach((day, i) => {
-    for (const s in day) {
-      const id = s + ":" + day[s];
-      if (!map.has(id)) map.set(id, { id, slot: s, rid: day[s], fridge: 0, freezer: 0, second: 0, ...portion(day[s], s, plan.t, plan.snack) });
-      map.get(id)[i < lim ? "fridge" : RECIPES[day[s]].fz ? "freezer" : "second"] += plan.people;
+  const need = perDay(plan), out = [];
+  for (const k of ["m", "b", "s"]) {
+    const list = Object.entries(plan.picks).filter(([r, n]) => n > 0 && RECIPES[r].kind === k)
+      .map(([rid, n]) => ({ rid, n, fridge: 0, freezer: 0, second: 0, ...portion(rid, plan.t, plan.snack) })).sort((a, b) => RECIPES[a.rid].fz - RECIPES[b.rid].fz);
+    let room = fridgeDays(plan) * (need[k] || 1) * plan.people;
+    for (const fz of [0, 1]) for (let moved = true; room > 0 && moved;) {
+      moved = false;
+      for (const b of list) if (RECIPES[b.rid].fz === fz && room > 0 && b.fridge < b.n) { b.fridge++; room--; moved = true; }
     }
-  });
-  return [...map.values()].sort((a, b) => "ldbs".indexOf(a.slot) - "ldbs".indexOf(b.slot));
+    for (const b of list) b[RECIPES[b.rid].fz ? "freezer" : "second"] = b.n - b.fridge;
+    out.push(...list);
+  }
+  return out;
 }
 
 export function shopping(plan) {
   const need = {}, later = {};
   for (const b of batches(plan)) for (const [k, g] of Object.entries(b.items)) {
-    need[k] = (need[k] || 0) + g * (b.fridge + b.freezer + b.second);
+    need[k] = (need[k] || 0) + g * b.n;
     if (b.second) later[k] = (later[k] || 0) + g * b.second;
   }
   return DEPTS.map(([id, title]) => ({

@@ -1,9 +1,10 @@
 // Рисует контейнер с едой сверху: площадь каждого продукта зависит от его веса в порции.
-import { PRODUCTS, RECIPES } from "./data.js?v=2";
+import { PRODUCTS, RECIPES } from "./data.js?v=6";
 const cache = new Map();
 // Блюда, где продукты смешаны в тесто: рисуем готовый вид, а не ингредиенты
 const LOOK = {
-  oatPancakes: { oats: ["balls", "#EDBE72", "#B97B34"], egg: null, skyr: null },
+  oatPancakes: { oats: ["balls", "#EDBE72", "#B97B34"], egg: null, cottage: null },
+  chickenSchnitzel: { chicken: ["balls", "#D9A05A", "#A4692F"], egg: null, oats: null },
   muffins: { egg: ["balls", "#F6CF5A", "#D39A2C"], kashkaval: null },
 };
 const W = 200, H = 140;

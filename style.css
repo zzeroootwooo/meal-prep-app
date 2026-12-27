@@ -47,6 +47,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.1;stro
 .days button{flex:1 0 46px;height:62px;border-radius:17px;text-align:center;font-size:13px;color:var(--dim);background:var(--card)}
 .days b{display:block;font-size:19px;font-weight:800;color:var(--ink)}.days .on{background:var(--btn)}.days .on,.days .on b{color:var(--btn-t)}
 
+.days .chip{flex:0 0 auto;height:44px;padding:0 15px;font-size:15px;font-weight:650}.days .chip:not(.on){color:var(--ink)}
+.rec{display:grid;grid-template-columns:112px 1fr;gap:12px 14px;align-items:center;background:var(--card);border-radius:24px;padding:12px;border:2.5px solid transparent}.rec.sel{border-color:var(--c)}
+.rec .n{display:block;font-weight:750;line-height:1.2;margin-bottom:4px}
+.rs{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px}.rs .btn{min-height:48px;font-size:16px;border-radius:15px}
+
 /* Покупки */
 .dept{padding:6px 16px}.dept h2{padding:12px 0 6px}
 .it{display:grid;grid-template-columns:28px 1fr auto;gap:12px;width:100%;padding:12px 0;align-items:center;border-top:1px solid var(--line);min-height:56px}
