@@ -1,11 +1,10 @@
 // Рисует контейнер с едой сверху: площадь каждого продукта зависит от его веса в порции.
-import { PRODUCTS, RECIPES } from "./data.js";
+import { PRODUCTS, RECIPES } from "./data.js?v=2";
 const cache = new Map();
 // Блюда, где продукты смешаны в тесто: рисуем готовый вид, а не ингредиенты
 const LOOK = {
-  syrniki: { curd: ["balls", "#F0CB82", "#C58A38"], egg: null, oats: null },
-  muffins: { egg: ["balls", "#F6CF5A", "#D39A2C"], sirene: null },
-  burrito: { egg: null, beans: null, pepper: null, kashkaval: null },
+  oatPancakes: { oats: ["balls", "#EDBE72", "#B97B34"], egg: null, skyr: null },
+  muffins: { egg: ["balls", "#F6CF5A", "#D39A2C"], kashkaval: null },
 };
 const W = 200, H = 140;
 export function boxArt(rid, items = RECIPES[rid].items) {

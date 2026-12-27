@@ -1,5 +1,5 @@
 // Чистые расчёты без интерфейса.
-import { PRODUCTS, DEPTS, EXCLUDES, RECIPES } from "./data.js";
+import { PRODUCTS, DEPTS, EXCLUDES, RECIPES } from "./data.js?v=2";
 
 export const SLOTS = { b: "Завтрак", l: "Обед", d: "Ужин", s: "Перекус" };
 export const ACTIVITY = [[1.2, "Почти не двигаюсь", "Сидячая работа, мало шагов"], [1.375, "Немного", "1–2 тренировки в неделю"], [1.55, "Нормально", "3–4 тренировки в неделю"], [1.725, "Много", "5 и больше тренировок"]];
@@ -89,7 +89,7 @@ const round5 = g => (g < 10 ? Math.round(g) : Math.round(g / 5) * 5);
 const round10 = g => Math.round(g / 10) * 10;
 
 export function allowed(p, slot) {
-  const bad = new Set((p.no || []).flatMap(x => EXCLUDES[x][1]));
+  const bad = new Set((p.no || []).flatMap(x => EXCLUDES[x]?.[1] || []));
   return Object.keys(RECIPES).filter(r => RECIPES[r].kind === kindOf(slot) && !Object.keys(RECIPES[r].items).some(k => bad.has(k)));
 }
 export const canPlan = p => slotsOf(p).every(s => allowed(p, s).length >= (kindOf(s) === "m" ? 3 : 1));
@@ -120,6 +120,12 @@ export function buildPlan(p, t, start, rnd = Math.random) {
       if (mainProtein(day.l) === mainProtein(day.d)) score += .1 / p.days;
     }
     if (p.days > 4) for (const s of slots) for (const r of sets[s]) if (!RECIPES[r].fz && kindOf(s) === "m") score += .03;
+    // Свинина жирнее и сама проигрывает курице, поэтому следим, чтобы в меню было и то и другое
+    const mains = [...sets.l, ...sets.d];
+    for (const list of [["neck", "chop"], ["chicken", "thigh", "whole"]]) {
+      const has = r => list.includes(mainProtein(r));
+      if (pool.l.some(has) && !mains.some(has)) score += 1;
+    }
     if (!best || score < best.score) best = { score, menu };
   }
   return { start, t, snack: p.snack, people: p.people, menu: best.menu };

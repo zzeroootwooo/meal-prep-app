@@ -5,7 +5,7 @@ import * as C from "./core.js";
 
 const P = o => ({ sex: "m", age: 30, height: 180, weight: 80, goalWeight: 75, activity: 1.375, pace: .15, snack: true, days: 7, people: 1, variety: false, no: [], ...o });
 let seed = 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-const people = [P(), P({ sex: "f", age: 28, height: 165, weight: 62, goalWeight: 57 }), P({ weight: 120, goalWeight: 95, activity: 1.2 }), P({ goalWeight: 88, activity: 1.725 }), P({ sex: "f", height: 158, weight: 50, goalWeight: 50, snack: false }), P({ no: ["meat", "fish"] }), P({ no: ["dairy"] }), P({ no: ["gluten"] })];
+const people = [P(), P({ sex: "f", age: 28, height: 165, weight: 62, goalWeight: 57 }), P({ weight: 120, goalWeight: 95, activity: 1.2 }), P({ goalWeight: 88, activity: 1.725 }), P({ sex: "f", height: 158, weight: 50, goalWeight: 50, snack: false }), P({ no: ["fish"] }), P({ no: ["dairy"] }), P({ no: ["gluten"] }), P({ no: ["pork", "fish"] }), P({ no: ["chicken"] })];
 
 test("данные целые", () => {
   const used = new Set();
@@ -43,6 +43,12 @@ test("покупки равны сумме порций", () => {
 test("упаковки и границы", () => {
   assert.equal(C.buy("rice", 1001).qty, "пачка 1 кг"); assert.equal(C.buy("rice", 1200).qty, "2 × 1 кг");
   assert.equal(C.buy("chicken", 1210).qty, "1,3\u00a0кг"); assert.equal(C.buy("egg", 605).qty, "2 × 10 шт");
-  assert.equal(C.buy("curd", 1280).qty, "5 × 250 г"); assert.match(C.profileError(P({ goalWeight: 50 })), /ниже здоровой/); assert.ok(C.profileError(P({ age: 16 })));
+  assert.equal(C.buy("skyr", 1380).qty, "3 × 450 г"); assert.match(C.profileError(P({ goalWeight: 50 })), /ниже здоровой/); assert.ok(C.profileError(P({ age: 16 })));
   assert.equal(C.dayDiff("2026-12-28", "2027-01-02"), 5); assert.equal(C.addDays("2026-12-31", 1), "2027-01-01");
+});
+test("в меню есть и свинина, и курица", () => {
+  for (let i = 0; i < 10; i++) {
+    const p = P({ variety: i % 2 === 0 }), txt = JSON.stringify(C.shopping(C.buildPlan(p, C.targets(p), "2026-12-28", rnd)));
+    assert.match(txt, /"k":"(neck|chop)"/); assert.match(txt, /"k":"(chicken|thigh|whole)"/);
+  }
 });

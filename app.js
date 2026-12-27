@@ -1,6 +1,6 @@
-import { PRODUCTS, EXCLUDES, RECIPES } from "./data.js";
-import * as C from "./core.js";
-import { boxArt } from "./art.js";
+import { PRODUCTS, EXCLUDES, RECIPES } from "./data.js?v=2";
+import * as C from "./core.js?v=2";
+import { boxArt } from "./art.js?v=2";
 
 const tg = window.Telegram?.WebApp, inTg = !!tg?.initData;
 const has = v => inTg && tg.isVersionAtLeast(v);
@@ -249,5 +249,9 @@ function theme() {
 theme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
 if (inTg) { tg.ready(); tg.expand(); tg.onEvent("themeChanged", theme); if (has("7.7")) tg.disableVerticalSwipes(); if (has("6.1")) tg.BackButton.onClick(closeSheet); }
 await load();
-if (!S.profile) S.draft = structuredClone(FRESH); else if (!S.plan) build(today());
+if (!S.profile) S.draft = structuredClone(FRESH); else {
+  S.profile.no = S.profile.no.filter(x => EXCLUDES[x]);
+  if (!S.plan && C.canPlan(S.profile)) { build(today()); toast("Блюда обновились, меню собрано заново"); }
+  else if (!S.plan) { S.draft = structuredClone(S.profile); S.step = 2; }
+}
 render();
