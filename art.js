@@ -1,5 +1,5 @@
 // Рисует контейнер с едой сверху: площадь каждого продукта зависит от его веса в порции.
-import { PRODUCTS, RECIPES } from "./data.js?v=6";
+import { PRODUCTS, RECIPES } from "./data.js?v=7";
 const cache = new Map();
 // Блюда, где продукты смешаны в тесто: рисуем готовый вид, а не ингредиенты
 const LOOK = {

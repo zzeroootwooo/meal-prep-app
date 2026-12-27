@@ -1,5 +1,5 @@
 // Чистые расчёты без интерфейса.
-import { PRODUCTS, DEPTS, EXCLUDES, RECIPES } from "./data.js?v=6";
+import { PRODUCTS, DEPTS, EXCLUDES, RECIPES } from "./data.js?v=7";
 
 export const KINDS = { b: "Завтрак", m: "Обед или ужин", s: "Перекус" };
 export const ACTIVITY = [[1.2, "Почти не двигаюсь", "Сидячая работа, мало шагов"], [1.375, "Немного", "1–2 тренировки в неделю"], [1.55, "Нормально", "3–4 тренировки в неделю"], [1.725, "Много", "5 и больше тренировок"]];

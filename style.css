@@ -67,6 +67,9 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.1;stro
 .steps li{counter-increment:s;display:grid;grid-template-columns:30px 1fr}.steps li:before{content:counter(s);font-weight:900;color:var(--hot);font-size:18px;line-height:1.25}
 .row{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line)}.row:first-child{border:0}
 
+.wt{display:grid;column-gap:16px}.wt>span{padding:10px 0;border-top:1px solid var(--line);white-space:nowrap;text-align:right}.wt>span:first-child,.wt>span.sm{border:0}
+.wt>.wn{text-align:left;white-space:normal}.rs>.b{font-size:18px}
+
 /* Анкета */
 .prog{display:flex;gap:6px;margin-bottom:28px}.prog i{flex:1;height:6px;border-radius:9px;background:var(--line)}.prog i.on{background:var(--hot)}
 .num{display:grid;grid-template-columns:1fr auto auto;align-items:baseline;gap:8px;padding:12px 18px;background:var(--card);border-radius:20px;cursor:text}

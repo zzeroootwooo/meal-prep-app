@@ -1,6 +1,6 @@
-import { PRODUCTS, EXCLUDES, RECIPES } from "./data.js?v=6";
-import * as C from "./core.js?v=6";
-import { boxArt } from "./art.js?v=6";
+import { PRODUCTS, EXCLUDES, RECIPES } from "./data.js?v=7";
+import * as C from "./core.js?v=7";
+import { boxArt } from "./art.js?v=7";
 
 const tg = window.Telegram?.WebApp, inTg = !!tg?.initData;
 const has = v => inTg && tg.isVersionAtLeast(v);
@@ -49,6 +49,8 @@ const port = rid => C.portion(rid, S.plan.t, S.plan.snack);
 const portions = n => `${n} ${plural(n, "порция", "порции", "порций")}`;
 const eggs = n => `${n} ${plural(n, "яйцо", "яйца", "яиц")}`;
 const leftOf = r => S.plan.picks[r] - (S.plan.ate[r] || 0);
+// from: откуда нажали, чтобы обновить открытую шторку
+const stepper = (r, from = "") => `<button class="icon" data-a="less" data-r="${r}" data-in="${from}" aria-label="Меньше порций: ${RECIPES[r].name}">${I.minus}</button><span class="b" aria-live="polite">${portions(S.plan.picks[r])}</span><button class="icon" data-a="more" data-r="${r}" data-in="${from}" aria-label="Больше порций: ${RECIPES[r].name}">${I.plus}</button>`;
 const empty = () => !Object.keys(S.plan.picks).length;
 
 /* ---------- Анкета ---------- */
@@ -117,7 +119,7 @@ function vMenu() {
 function recipeCard(r) {
   const { m } = port(r), n = S.plan.picks[r] || 0, e = C.eggsIn(r, S.plan.t, S.plan.snack);
   return `<article class="rec ${n ? "sel" : ""}"><button class="open" data-a="dish" data-r="${r}"><span class="ra">${boxArt(r)}</span><span class="rt"><span class="n">${RECIPES[r].name}</span><span class="sm b dim">${nf(m.k)} ккал · ${RECIPES[r].min} мин${e ? ` · ${eggs(e)}` : ""}</span><br>${macLine(m)}</span></button>
-  <div class="rs">${n ? `<button class="icon" data-a="less" data-r="${r}" aria-label="Меньше порций: ${RECIPES[r].name}">${I.minus}</button><span class="b">${portions(n)}</span><button class="icon" data-a="more" data-r="${r}" aria-label="Больше порций: ${RECIPES[r].name}">${I.plus}</button>` : `<button class="btn alt" data-a="more" data-r="${r}">Готовлю это</button>`}</div></article>`;
+  <div class="rs">${n ? stepper(r) : `<button class="btn alt" data-a="more" data-r="${r}">Готовлю это</button>`}</div></article>`;
 }
 function vShop() {
   if (empty()) return pickFirst("Список покупок пуст");
@@ -136,8 +138,8 @@ function item(x) {
 function vCook() {
   if (empty()) return pickFirst("Готовить пока нечего");
   const all = C.batches(S.plan), second = all.filter(b => b.second), first = all.filter(b => b.fridge + b.freezer), boxes = first.reduce((n, b) => n + b.fridge + b.freezer, 0);
-  const card = (b, two) => `<button class="bt" data-a="batch" data-v="${b.rid}" data-two="${two ? 1 : ""}"><span>${boxArt(b.rid)}</span><span><span class="sm dim b">${C.KINDS[RECIPES[b.rid].kind]} · ${RECIPES[b.rid].min} мин активно</span><br><span class="b">${RECIPES[b.rid].name}</span><br>${two ? `<span class="tag">${portions(b.second)}</span>` : `${b.fridge ? `<span class="tag">${b.fridge} в холодильник</span>` : ""}${b.freezer ? `<span class="tag" style="color:var(--lid)">${b.freezer} в морозилку</span>` : ""}`}</span></button>`;
-  return `<h1>Готовка</h1><p class="dim" style="margin:6px 0 18px">Нажми на блюдо, чтобы увидеть вес продуктов на все порции.</p>
+  const card = (b, two) => `<article class="rec"><button class="open" data-a="batch" data-r="${b.rid}"><span class="ra">${boxArt(b.rid)}</span><span class="rt"><span class="sm dim b">${C.KINDS[RECIPES[b.rid].kind]} · ${RECIPES[b.rid].min} мин активно</span><br><span class="b">${RECIPES[b.rid].name}</span><br>${two ? `<span class="tag">${portions(b.second)}</span>` : `${b.fridge ? `<span class="tag">${b.fridge} в холодильник</span>` : ""}${b.freezer ? `<span class="tag" style="color:var(--lid)">${b.freezer} в морозилку</span>` : ""}`}</span></button>${two && b.fridge ? "" : `<div class="rs">${stepper(b.rid)}</div>`}</article>`;
+  return `<h1>Готовка</h1><p class="dim" style="margin:6px 0 18px">Меняй порции кнопками. Нажми на блюдо, чтобы увидеть вес продуктов и рецепт.</p>
   <div class="head" style="margin-bottom:10px"><h2>${second.length ? "Первая готовка" : "Готовим всё сразу"}</h2><span class="b dim">${boxes} ${plural(boxes, "контейнер", "контейнера", "контейнеров")}</span></div><div class="stack">${first.map(b => card(b)).join("")}</div>
   ${second.length ? `<div style="margin:28px 0 10px"><h2>Вторая готовка</h2><p class="dim">Через ${C.fridgeDays(S.plan)} дня после первой. Эти блюда не замораживаются и столько не простоят.</p></div><div class="stack">${second.map(b => card(b, 1)).join("")}</div>` : ""}`;
 }
@@ -163,20 +165,21 @@ function sheet(html) {
   $("#sheet").hidden = false; document.body.style.overflow = "hidden"; if (has("6.1")) tg.BackButton.show();
 }
 function closeSheet() { $("#sheet").hidden = true; document.body.style.overflow = ""; if (has("6.1")) tg.BackButton.hide(); }
-const rowsOf = (items, n = 1) => Object.entries(items).map(([k, g]) => `<div class="row"><span>${PRODUCTS[k][0]}</span><span class="b">${C.amount(k, g * n)}</span></div>`).join("");
 const steps = rid => `<h2 style="margin:22px 0 12px">Как готовить</h2><ol class="steps">${RECIPES[rid].steps.map(s => `<li><span>${s}</span></li>`).join("")}</ol>`;
+const table = (items, cols, main = cols.length - 1) => `<div class="wt" style="grid-template-columns:1fr repeat(${cols.length},auto)">${cols.length > 1 ? `<span></span>${cols.map(([t]) => `<span class="sm dim b">${t}</span>`).join("")}` : ""}${Object.entries(items).map(([k, g]) => `<span class="wn">${PRODUCTS[k][0]}</span>${cols.map(([, n], i) => `<span class="${i === main ? "b" : "dim"}">${C.amount(k, g * n)}</span>`).join("")}`).join("")}</div>`;
 function dishSheet(rid) {
   const { items, m, cooked } = port(rid), n = S.plan.picks[rid] || 0;
   sheet(`<div style="max-width:300px;margin:0 auto 16px">${boxArt(rid)}</div><p class="b dim">${C.KINDS[RECIPES[rid].kind]}${RECIPES[rid].fz ? " · можно заморозить" : ""}</p><h1>${RECIPES[rid].name}</h1>
-  <p class="b" style="margin:10px 0 16px">${nf(m.k)} ккал · Б ${nf(m.p)} · Ж ${nf(m.f)} · У ${nf(m.c)}</p>
-  <div class="card"><h2>На одну порцию</h2><p class="sm dim" style="margin-bottom:6px">Вес сырых продуктов. Готового выйдет примерно ${cooked} г.</p>${rowsOf(items)}</div>${steps(rid)}
-  <div class="foot" style="margin-top:20px">${n ? `<div class="rs" style="background:var(--card);border-radius:18px;padding:8px"><button class="icon" data-a="less" data-r="${rid}" data-in="1" aria-label="Меньше порций">${I.minus}</button><span class="b">${portions(n)}</span><button class="icon" data-a="more" data-r="${rid}" data-in="1" aria-label="Больше порций">${I.plus}</button></div>` : `<button class="btn hot" data-a="more" data-r="${rid}" data-in="1">Готовлю это</button>`}</div>`);
+  <p class="b" style="margin:10px 0 16px">В порции ${nf(m.k)} ккал · Б ${nf(m.p)} · Ж ${nf(m.f)} · У ${nf(m.c)}</p>
+  <div class="card">${n ? `<div class="rs">${stepper(rid, "dish")}</div>` : `<button class="btn hot" data-a="more" data-r="${rid}" data-in="dish">Готовлю это</button>`}
+  <p class="sm dim" style="margin:12px 0 6px">Вес сырых продуктов. Готового выйдет примерно ${cooked} г на порцию.</p>${table(items, n > 1 ? [["1 порция", 1], [portions(n), n]] : [["", 1]])}</div>${steps(rid)}`);
 }
-function batchSheet(id, two) {
-  const b = C.batches(S.plan).find(x => x.rid === id), n = two ? b.second : b.fridge + b.freezer;
-  sheet(`<p class="b dim">${portions(n)}</p><h1 style="margin-bottom:16px">${RECIPES[id].name}</h1>
-  <div class="card"><h2 style="margin-bottom:6px">Взвесь на все порции</h2>${rowsOf(b.items, n)}</div>
-  <div class="card" style="margin-top:12px"><h2>Разложи поровну</h2><p style="margin-top:4px">${n} ${plural(n, "контейнер", "контейнера", "контейнеров")}, примерно по <b>${b.cooked} г</b>. ${two ? "Все в холодильник." : [b.fridge && `${b.fridge} в холодильник`, b.freezer && `${b.freezer} в морозилку`].filter(Boolean).join(", ") + "."}</p></div>${steps(id)}`);
+function batchSheet(rid) {
+  const b = C.batches(S.plan).find(x => x.rid === rid); if (!b) return closeSheet();
+  const now = b.fridge + b.freezer, where = [b.fridge && `${b.fridge} в холодильник`, b.freezer && `${b.freezer} в морозилку`].filter(Boolean).join(", ");
+  sheet(`<h1 style="margin-bottom:16px">${RECIPES[rid].name}</h1>
+  <div class="card"><div class="rs">${stepper(rid, "batch")}</div><p class="sm dim" style="margin:12px 0 6px">${now && b.second ? "Вес на две готовки: сейчас и через несколько дней." : "Взвесь на все порции."}</p>${table(b.items, now && b.second ? [[`Сейчас, ${now}`, now], [`Потом, ${b.second}`, b.second]] : [["", b.n]], 0)}</div>
+  <div class="card" style="margin-top:12px"><h2>Разложи поровну</h2><p style="margin-top:4px">Примерно по <b>${b.cooked} г</b> в контейнер${now ? `: ${where}` : ""}.${b.second ? ` Ещё ${portions(b.second)} готовь ${now ? "потом" : "вторым заходом"}: блюдо не замораживается.` : ""}</p></div>${steps(rid)}`);
 }
 
 /* ---------- Действия ---------- */
@@ -222,8 +225,8 @@ const act = {
   eat: e => { const k = today(), P = S.plan; (S.eaten[k] ||= []).push(e.r); P.ate[e.r] = Math.min(P.picks[e.r], (P.ate[e.r] || 0) + P.people); logDone(); },
   uneat: e => { const P = S.plan, r = S.eaten[today()].splice(+e.i, 1)[0]; if (P.ate[r]) { P.ate[r] -= P.people; if (P.ate[r] <= 0) delete P.ate[r]; } logDone(); },
   buy: e => { const x = C.shopping(S.plan).flatMap(d => d.items).find(x => x.k === e.v); if (isBought(x)) delete S.bought[e.v]; else S.bought[e.v] = Math.ceil(x.need); save("bought"); render(true); },
-  more: e => { pick(e.r, 1); render(true); if (e.in) dishSheetKeep(e.r); }, less: e => { pick(e.r, -1); render(true); if (e.in) dishSheetKeep(e.r); },
-  dish: e => dishSheet(e.r), batch: e => batchSheet(e.v, e.two),
+  more: e => step(e, 1), less: e => step(e, -1),
+  dish: e => dishSheet(e.r), batch: e => batchSheet(e.r),
   fresh: freshSheet,
   auto: () => { S.plan = blank(C.autoPlan(S.profile, C.targets(S.profile), today()).picks); S.bought = {}; S.filter = "on"; S.tab = "menu"; save("plan", "bought"); closeSheet(); render(); buzz("ok"); toast("Готово. Лишнее убери, нужное добавь"); },
   clear: () => { S.plan = blank(); S.bought = {}; S.filter = ""; S.tab = "menu"; save("plan", "bought"); closeSheet(); render(); },
@@ -241,7 +244,16 @@ const act = {
     catch { sheet(`<h1 style="margin-bottom:12px">Скопируй список</h1><pre class="card" style="white-space:pre-wrap;font:inherit;user-select:all">${esc(text)}</pre>`); }
   },
 };
-function dishSheetKeep(r) { const y = $(".sheet").scrollTop; dishSheet(r); const s = $(".sheet"); s.style.animation = "none"; s.scrollTop = y; }
+function step(e, d) {
+  const before = S.plan.picks[e.r] || 0; pick(e.r, d);
+  const n = S.plan.picks[e.r] || 0;
+  if (d < 0 && n === before) toast("Эти порции уже отмечены съеденными");
+  render(true);
+  if (!n && before) toast("Блюдо убрано из готовки");
+  if (!e.in) return;
+  if (!n && e.in === "batch") return closeSheet();
+  const y = $(".sheet").scrollTop; (e.in === "dish" ? dishSheet : batchSheet)(e.r); const s = $(".sheet"); s.style.animation = "none"; s.scrollTop = y;
+}
 function logDone() { for (const k of Object.keys(S.eaten)) if (C.dayDiff(k, today()) > 14) delete S.eaten[k]; save("eaten", "plan"); render(true); }
 function logWeight(v) { const d = today(); S.weights = S.weights.filter(x => x[0] !== d).concat([[d, v]]).slice(-120); save("weights"); }
 
